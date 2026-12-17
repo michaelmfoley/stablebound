@@ -30,7 +30,8 @@ the diagnostic doesn't get lost in a notebook scroll.
   - ``n_constituents``: distinct ``unit_id`` values that contributed
   - ``n_in_group``: count of remap members alive in ``snapshot(year)``
     (NA for late-reporting rows — the concept doesn't apply)
-  - ``complete``: True iff every alive-at-year group member reported
+  - ``complete``: True iff every alive-at-year group member reported (a member
+    ceasing after the year counts as reported when all its successors did)
   - ``missing_unit_ids``: comma-joined list of alive-at-year members
     that DIDN'T report
   - ``constituent_ids``: audit trail of the reporters
@@ -206,8 +207,22 @@ def aggregate(
         for u in units:
             alive_pairs.add((y, u))
 
+    # Who replaces a unit that ceases after year y: the children of its territorial
+    # events dated y, for units on the list for y but not for y+1. Completeness uses it
+    # to count a ceasing unit as reported when every one of its successors reported,
+    # because together they cover its whole territory (see _route_and_group).
+    successors: dict[tuple[int, str], set[str]] = {}
+    for ev_year, parent, child in zip(graph.territorial["event_year"],
+                                      graph.territorial["parent_id"],
+                                      graph.territorial["child_id"]):
+        y = int(ev_year)
+        if y in snapshots_by_year and parent in snapshots_by_year[y] \
+                and parent not in snapshots_by_year.get(y + 1, set()):
+            successors.setdefault((y, parent), set()).add(child)
+
     # The extensive pass: every reported row, routed and summed.
-    grouped = _route_and_group(df, remap, snapshots_by_year, alive_pairs, members_by_stable)
+    grouped = _route_and_group(df, remap, snapshots_by_year, alive_pairs, members_by_stable,
+                               successors)
 
     # The intensive pass. Each ratio is built from its OWN aggregation of
     # only the rows whose unit reported both inputs in that cell, so the
@@ -222,7 +237,8 @@ def aggregate(
                 # Neither input present anywhere — nothing to derive.
                 continue
             paired_agg = _route_and_group(
-                paired, remap, snapshots_by_year, alive_pairs, members_by_stable
+                paired, remap, snapshots_by_year, alive_pairs, members_by_stable,
+                successors,
             )
             derived = derive_intensive(paired_agg, {name: (num_var, den_var)})
             derived_frames.append(derived[derived["variable"] == name])
@@ -310,8 +326,14 @@ def _route_and_group(
     snapshots_by_year: dict[int, set[str]],
     alive_pairs: set[tuple[int, str]],
     members_by_stable: dict[str, set[str]],
+    successors: dict[tuple[int, str], set[str]] | None = None,
 ) -> pd.DataFrame:
     """Route each row to its stable polygon, sum, and attach completeness.
+
+    ``successors`` maps (year, unit) to the units that replace ``unit`` from year+1,
+    for units that cease after ``year``. A ceasing member that did not report is not
+    counted missing when all of its successors reported in that cell: routing already
+    accepts successors one year early, and together they cover its territory.
 
     Shared by the extensive pass and each intensive pass of :func:`aggregate`
     so that both apply exactly the same routing and completeness rules. The
@@ -376,7 +398,12 @@ def _route_and_group(
             return pd.NA, pd.NA, ""
         alive = alive_members_by_year_sid.get((year, sid), set())
         reporters = set(constituent_ids.split(",")) if constituent_ids else set()
-        missing = sorted(alive - reporters)
+        # A member that ceases after this year counts as covered when every unit that
+        # replaces it reported (they report a year early and routing accepts them).
+        # Membership stays the strict list for the year; only "reported" widens.
+        missing = sorted(m for m in alive - reporters
+                         if not (successors and successors.get((year, m))
+                                 and successors[(year, m)] <= reporters))
         # Subset, not cardinality. `len(reporters) == len(alive)` could read
         # True while `missing` was non-empty whenever a reporter fell outside
         # the alive set (an early-reporting unit), which is exactly the case

@@ -494,6 +494,50 @@ def test_completeness_never_exceeds_one_with_early_reporters():
         assert 0.0 <= float(r["completeness"]) <= 1.0
 
 
+def test_event_year_parent_covered_when_all_its_successors_report():
+    """A parent ceasing after 2014 whose successors all report in 2014 (a year early,
+    which routing accepts) is covered: its whole territory reported, under the new ids.
+    Membership stays the strict snapshot(2014) = {P1, P2}; only "reported" widens.
+    """
+    graph = _joint_split_graph()
+    stats = _stats([
+        ("C1", 2014, "Annual", "area_ha", 4.0),
+        ("SHARED", 2014, "Annual", "area_ha", 3.0),   # P1's successors: C1 + SHARED
+        ("P2", 2014, "Annual", "area_ha", 20.0),
+    ])
+    out = aggregate(stats, _joint_split_remap(), graph, base_year=2010, max_year=2018)
+    row = out[(out["year"] == 2014) & (out["variable"] == "area_ha")].iloc[0]
+    assert row["n_in_group"] == 2
+    assert bool(row["complete"]) is True
+    assert row["missing_unit_ids"] == ""
+    assert row["completeness"] == 1.0
+
+
+def test_event_year_parent_still_missing_when_a_successor_is_silent():
+    """Negative control: P1's successor SHARED does not report, so P1's territory is
+    not fully covered and P1 stays missing."""
+    graph = _joint_split_graph()
+    stats = _stats([
+        ("C1", 2014, "Annual", "area_ha", 4.0),
+        ("P2", 2014, "Annual", "area_ha", 20.0),
+    ])
+    out = aggregate(stats, _joint_split_remap(), graph, base_year=2010, max_year=2018)
+    row = out[(out["year"] == 2014) & (out["variable"] == "area_ha")].iloc[0]
+    assert bool(row["complete"]) is False
+    assert row["missing_unit_ids"] == "P1"
+
+
+def test_successor_cover_applies_only_in_the_ceasing_year():
+    """Negative control: the cover counts only for the parent's last year. In 2013 the
+    children do not exist yet even with grace, so a silent P1 is missing."""
+    graph = _joint_split_graph()
+    stats = _stats([("P2", 2013, "Annual", "area_ha", 20.0)])
+    out = aggregate(stats, _joint_split_remap(), graph, base_year=2010, max_year=2018)
+    row = out[(out["year"] == 2013) & (out["variable"] == "area_ha")].iloc[0]
+    assert bool(row["complete"]) is False
+    assert row["missing_unit_ids"] == "P1"
+
+
 # --- Intensives computed inside aggregate(): units reporting both ----------
 #
 # v0.1.4. A ratio built from the full sums is biased whenever a unit reports

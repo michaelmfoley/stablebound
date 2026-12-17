@@ -4,6 +4,19 @@ The public repository begins at the 0.1.5 root commit; entries below it record
 the development history and refer to tags that exist only in the authors'
 private archive.
 
+## Unreleased (0.2.1.dev0)
+
+### Changed — completeness counts a ceasing unit as covered by its successors
+
+`complete`, `missing_unit_ids` and `completeness` (in `aggregate`) treat a group
+member that ceases after year y as reported in y when every unit that replaces it
+(the children of its territorial events dated y) reported in that cell. Routing
+already accepted those successors one year early, so the cell held the member's
+whole territory and was still marked incomplete. Membership (`n_in_group`) is
+unchanged: still the strict snapshot of the year. On India 1997-2022 this affected
+split-year cells such as the Andamans 2006 split, where both new districts reported
+and the cell read incomplete.
+
 ## 0.2.0
 
 ### Removed — the package ships no country data

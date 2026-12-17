@@ -232,9 +232,11 @@ Output columns:
 - `n_constituents`: distinct unit_ids that contributed
 - `n_in_group`: count of remap members alive at the row's year (NA for
   late-reporting rows — the concept doesn't apply)
-- `complete`: True iff every alive-at-year member reported
+- `complete`: True iff every alive-at-year member reported, where a member
+  that ceases after the year also counts as reported when every unit that
+  replaces it reported (they report a year early, and routing accepts them)
 - `missing_unit_ids`: comma-joined list of alive-at-year members who
-  didn't report
+  didn't report, by the same rule
 - `constituent_ids`: audit trail of the reporters
 - `late_reporting`
 

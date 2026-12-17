@@ -449,7 +449,9 @@ Three routing cases:
   flagged, whereas completeness must not count a ceasing parent and its
   not-yet-existing children as members of the same year.
 - `complete` — True iff every alive-at-year member reported, i.e.
-  `missing_unit_ids == ""`. A subset test, not a count comparison: an early
+  `missing_unit_ids == ""`. A member that ceases after the year counts as
+  reported when every unit that replaces it reported (since 0.2.1): the
+  membership stays the strict snapshot, only "reported" widens. A subset test, not a count comparison: an early
   reporter can make the counts match while the sets differ.
 - `missing_unit_ids` — alive-at-year members that didn't report
 
