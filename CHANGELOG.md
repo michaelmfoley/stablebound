@@ -4,7 +4,7 @@ The public repository begins at the 0.1.5 root commit; entries below it record
 the development history and refer to tags that exist only in the authors'
 private archive.
 
-## Unreleased (0.2.1.dev0)
+## 0.2.1
 
 ### Changed — completeness counts a ceasing unit as covered by its successors
 
